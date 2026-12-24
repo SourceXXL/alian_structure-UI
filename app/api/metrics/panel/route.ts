@@ -51,11 +51,12 @@ export async function GET(request: NextRequest) {
       panelId: panel.id,
       ...result,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error('[API /api/metrics/panel] Failed to fetch metrics panel:', error);
     return NextResponse.json(
       {
         message: 'Failed to fetch metrics panel',
-        error: error?.message || 'Unknown error',
+        error: 'Internal server error',
       },
       { status: 500 }
     );

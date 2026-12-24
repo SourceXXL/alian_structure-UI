@@ -6,7 +6,8 @@ export async function POST(_req: Request, ctx: any) {
   try {
     const run = await runSimulation(id)
     return NextResponse.json(run)
-  } catch (err: any) {
-    return NextResponse.json({ error: String(err.message || err) }, { status: 500 })
+  } catch (err: unknown) {
+    console.error('[API /api/simulations/run] Failed to run simulation:', err)
+    return NextResponse.json({ error: 'Failed to run simulation' }, { status: 500 })
   }
 }

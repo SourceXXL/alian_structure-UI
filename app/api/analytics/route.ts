@@ -118,11 +118,12 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json(dataset);
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error('[API /api/analytics] Failed to aggregate analytics:', error);
     return NextResponse.json(
       {
         message: 'Failed to aggregate analytics',
-        error: error?.message || 'Unknown error',
+        error: 'Internal server error',
       },
       { status: 500 }
     );

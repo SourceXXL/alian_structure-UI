@@ -117,9 +117,10 @@ export async function POST(request: NextRequest) {
       },
       { status: 400 },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error("[API /api/security] Unhandled error:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Internal server error" },
       { status: 500 },
     );
   }
