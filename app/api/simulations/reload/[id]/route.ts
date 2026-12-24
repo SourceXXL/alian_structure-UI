@@ -6,7 +6,8 @@ export async function POST(_req: Request, ctx: any) {
   try {
     const sim = await reloadSimulation(id)
     return NextResponse.json(sim)
-  } catch (err: any) {
-    return NextResponse.json({ error: String(err.message || err) }, { status: 500 })
+  } catch (err: unknown) {
+    console.error('[API /api/simulations/reload] Failed to reload simulation:', err)
+    return NextResponse.json({ error: 'Failed to reload simulation' }, { status: 500 })
   }
 }

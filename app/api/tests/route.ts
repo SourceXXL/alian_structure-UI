@@ -6,8 +6,12 @@ export async function GET(request: NextRequest) {
   try {
     const testCases = await db.testCases.findMany();
     return NextResponse.json(testCases);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("[API /api/tests GET] Failed to load test cases:", error);
+    return NextResponse.json(
+      { error: "Failed to load test cases" },
+      { status: 500 },
+    );
   }
 }
 
@@ -49,13 +53,17 @@ export async function POST(request: NextRequest) {
         });
 
         return NextResponse.json(updated);
-      } catch (execError: any) {
+      } catch (execError: unknown) {
+        console.error("[API /api/tests POST] Test execution failed:", execError);
         await db.testExecutions.update(execution.id, {
           status: "failed",
-          error: execError.message,
+          error: "Test execution failed",
           endTime: new Date().toISOString(),
         });
-        throw execError;
+        return NextResponse.json(
+          { error: "Test execution failed" },
+          { status: 500 },
+        );
       }
     }
 
@@ -78,8 +86,9 @@ export async function POST(request: NextRequest) {
             metrics: res.metrics,
             qualityScore: engine.calculateQualityScore(res.metrics),
           });
-        } catch (err: any) {
-          results.push({ ...test, status: "failed", error: err.message });
+        } catch (err: unknown) {
+          console.error("[API /api/tests POST batch] Test invocation failed:", err);
+          results.push({ ...test, status: "failed", error: "Test execution failed" });
         }
       }
       return NextResponse.json({ results });
@@ -88,7 +97,11 @@ export async function POST(request: NextRequest) {
     // Create test case
     const newTestCase = await db.testCases.create(payload);
     return NextResponse.json(newTestCase);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("[API /api/tests POST] Unhandled error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }

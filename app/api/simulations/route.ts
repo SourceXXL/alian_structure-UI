@@ -5,7 +5,8 @@ export async function GET() {
   try {
     const sims = await getSimulations()
     return NextResponse.json(sims)
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (err: unknown) {
+    console.error('[API /api/simulations] Failed to fetch simulations:', err)
+    return NextResponse.json({ error: 'Failed to load simulations' }, { status: 500 })
   }
 }
