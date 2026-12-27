@@ -1,4 +1,6 @@
+import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { createMockReferrals } from '@/features/affiliate-dashboard/fixtures';
 
 /**
  * GET /api/affiliates/referrals?wallet=<address>
@@ -23,31 +25,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // TODO: Fetch from database
-    // For now, return mock data
-    const referrals = [
-      {
-        id: '1',
-        referralCode: 'ASTR001',
-        referredUserAddress: 'GXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
-        referredUserName: 'User Alpha',
-        status: 'converted',
-        commissionRate: 10,
-        commissionAmount: '150.00',
-        createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-        convertedAt: new Date(Date.now() - 86400000 * 25).toISOString(),
-      },
-      {
-        id: '2',
-        referralCode: 'ASTR002',
-        referredUserAddress: 'GXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
-        referredUserName: 'User Beta',
-        status: 'active',
-        commissionRate: 10,
-        commissionAmount: '0.00',
-        createdAt: new Date(Date.now() - 86400000 * 7).toISOString(),
-      },
-    ];
+    const referrals = createMockReferrals().slice(0, 2);
 
     return NextResponse.json(referrals);
   } catch (error) {
@@ -84,7 +62,7 @@ export async function POST(request: NextRequest) {
     }
 
     // TODO: Generate and store in database
-    const code = `ASTR${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    const code = `ASTR${randomBytes(5).toString('hex').toUpperCase().slice(0, 9)}`;
 
     return NextResponse.json(
       { code, createdAt: new Date().toISOString() },

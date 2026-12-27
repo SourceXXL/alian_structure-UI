@@ -1,4 +1,6 @@
+import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { createMockPayoutRequests } from '@/features/affiliate-dashboard/fixtures';
 
 /**
  * GET /api/affiliates/payouts?wallet=<address>
@@ -23,35 +25,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // TODO: Fetch from database
-    // For now, return mock data
-    const payouts = [
-      {
-        id: '1',
-        amount: '500.00',
-        status: 'completed',
-        requestedAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-        processedAt: new Date(Date.now() - 86400000 * 29).toISOString(),
-        walletAddress: wallet,
-        transactionHash: '0x1234567890abcdef',
-      },
-      {
-        id: '2',
-        amount: '750.00',
-        status: 'completed',
-        requestedAt: new Date(Date.now() - 86400000 * 15).toISOString(),
-        processedAt: new Date(Date.now() - 86400000 * 14).toISOString(),
-        walletAddress: wallet,
-        transactionHash: '0xfedcba0987654321',
-      },
-      {
-        id: '3',
-        amount: '325.50',
-        status: 'pending',
-        requestedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-        walletAddress: wallet,
-      },
-    ];
+    const payouts = createMockPayoutRequests(wallet);
 
     return NextResponse.json(payouts);
   } catch (error) {
@@ -109,7 +83,7 @@ export async function POST(request: NextRequest) {
     // TODO: Initiate Stellar transaction
 
     const payoutRequest = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: randomBytes(5).toString('hex').slice(0, 9),
       amount,
       status: 'pending',
       requestedAt: new Date().toISOString(),
