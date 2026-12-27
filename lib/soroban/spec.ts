@@ -1,5 +1,10 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { SorobanContractSpec, SorobanFunctionSpec } from "../types";
+import {
+    SorobanContractSpecJson,
+    SorobanSpecFunctionJson,
+    SorobanSpecInputJson,
+} from "./types";
 
 /**
  * Utility to load and parse Soroban contract specifications
@@ -10,7 +15,7 @@ export class SorobanSpecLoader {
     /**
      * Load spec from a JSON file or object
      */
-    async loadFromJson(contractId: string, specJson: any): Promise<SorobanContractSpec> {
+    async loadFromJson(contractId: string, specJson: SorobanContractSpecJson): Promise<SorobanContractSpec> {
         if (this.cache.has(contractId)) {
             return this.cache.get(contractId)!;
         }
@@ -18,9 +23,9 @@ export class SorobanSpecLoader {
         const spec: SorobanContractSpec = {
             id: contractId,
             name: specJson.name || "UnknownContract",
-            fns: (specJson.functions || []).map((fn: any) => ({
+            fns: (specJson.functions || []).map((fn: SorobanSpecFunctionJson) => ({
                 name: fn.name,
-                args: (fn.inputs || []).map((input: any) => ({
+                args: (fn.inputs || []).map((input: SorobanSpecInputJson) => ({
                     name: input.name,
                     type: input.type,
                 })),
@@ -35,7 +40,7 @@ export class SorobanSpecLoader {
     /**
      * Placeholder for on-chain spec fetching (requires parsing WASM custom sections)
      */
-    async fetchFromChain(contractId: string, server: any): Promise<SorobanContractSpec> {
+    async fetchFromChain(contractId: string, server: StellarSdk.rpc.Server): Promise<SorobanContractSpec> {
         // Real implementation would fetch the contract code and parse the 'contractspecv0' section
         // For now, we return a basic structure or throw if not found
         throw new Error("On-chain spec fetching not yet implemented. Please provide a JSON spec.");

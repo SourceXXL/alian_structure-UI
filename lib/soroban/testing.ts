@@ -2,19 +2,27 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { ResourceMetrics } from "../db/types";
 import { StellarNetwork } from "../types";
 import { STELLAR_NETWORKS } from "../stellar-constants";
+import {
+  DecodedSorobanEvent,
+  SimulationResponseLike,
+  SorobanContractArg,
+  extractSimulationReturnValue,
+  isDiagnosticEventLike,
+  isRawSorobanEvent,
+} from "./types";
 
 /**
  * Soroban Simulation Engine for testing contracts
  */
 export class SorobanTestingEngine {
-  private server: any;
+  private server: StellarSdk.rpc.Server;
   private networkPassphrase: string;
 
   constructor(network: StellarNetwork) {
     const config = STELLAR_NETWORKS[network];
     const rpcUrl =
       config.rpcUrl || config.horizonUrl.replace("horizon", "soroban-rpc");
-    this.server = new (StellarSdk as any).rpc.Server(rpcUrl);
+    this.server = new StellarSdk.rpc.Server(rpcUrl);
     this.networkPassphrase = config.networkPassphrase;
   }
 
@@ -24,14 +32,14 @@ export class SorobanTestingEngine {
   async simulateInvocation(
     contractId: string,
     functionName: string,
-    args: any[] = [],
+    args: SorobanContractArg[] = [],
     invokerAddress: string = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", // Mock address
   ): Promise<{
-    result: any;
+    result: unknown;
     metrics: ResourceMetrics;
-    events: any[];
+    events: Array<DecodedSorobanEvent | unknown>;
     logs: string[];
-    rawResponse: any;
+    rawResponse: StellarSdk.rpc.Api.SimulateTransactionSuccessResponse;
   }> {
     try {
       // Mock account for simulation
@@ -49,28 +57,32 @@ export class SorobanTestingEngine {
 
       const response = await this.server.simulateTransaction(tx);
 
-      if ((StellarSdk as any).rpc.Api.isSimulationSuccess(response)) {
-        const result = response.results[0];
-        const xdrResult = StellarSdk.xdr.ScVal.fromXDR(result.xdr, "base64");
+      if (StellarSdk.rpc.Api.isSimulationSuccess(response)) {
+        const simResponse = response as StellarSdk.rpc.Api.SimulateTransactionSuccessResponse &
+          SimulationResponseLike;
+        const xdrResult = extractSimulationReturnValue(simResponse);
         const decodedResult = this.decodeScVal(xdrResult);
 
-        const metrics = this.extractMetrics(response);
+        const metrics = this.extractMetrics(simResponse);
+        const rawEvents: unknown[] = Array.isArray(simResponse.events)
+          ? simResponse.events
+          : [];
 
         return {
           result: decodedResult,
           metrics,
-          events: response.events.map((e: any) => this.decodeEvent(e)),
-          logs: response.events
-            .filter((e: any) => e.type === "diagnostic")
-            .map((e: any) => e.type), // Simple log extraction
+          events: rawEvents.map((e: unknown) => this.decodeEvent(e)),
+          logs: rawEvents
+            .filter(isDiagnosticEventLike)
+            .map((e) => e.type), // Simple log extraction
           rawResponse: response,
         };
-      } else if ((StellarSdk as any).rpc.Api.isSimulationError(response)) {
+      } else if (StellarSdk.rpc.Api.isSimulationError(response)) {
         throw new Error(`Simulation failed: ${response.error}`);
       } else {
         throw new Error("Simulation returned unknown status");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Soroban Simulation Error:", error);
       throw error;
     }
@@ -79,7 +91,7 @@ export class SorobanTestingEngine {
   /**
    * Extract resource metrics from simulation response
    */
-  private extractMetrics(response: any): ResourceMetrics {
+  private extractMetrics(response: SimulationResponseLike): ResourceMetrics {
     // In SDK 14, minResourceFee is in stroops
     const costXlm = (Number(response.minResourceFee || 0) / 10000000).toFixed(
       7,
@@ -100,7 +112,7 @@ export class SorobanTestingEngine {
   /**
    * Helper to prepare arguments for contract call
    */
-  private prepareArgs(args: any[]): StellarSdk.xdr.ScVal[] {
+  private prepareArgs(args: SorobanContractArg[]): StellarSdk.xdr.ScVal[] {
     // This is a simplified version. A real one would use the contract's spec (Wasm/IDL)
     return args.map((arg) => {
       if (typeof arg === "string") return StellarSdk.nativeToScVal(arg);
@@ -113,24 +125,31 @@ export class SorobanTestingEngine {
   /**
    * Simple ScVal decoder
    */
-  private decodeScVal(scVal: StellarSdk.xdr.ScVal): any {
+  private decodeScVal(scVal: StellarSdk.xdr.ScVal): unknown {
     return StellarSdk.scValToNative(scVal);
   }
 
   /**
    * Decode contract events
    */
-  private decodeEvent(event: any): any {
+  private decodeEvent(event: unknown): DecodedSorobanEvent | unknown {
+    if (!isRawSorobanEvent(event)) {
+      return event;
+    }
+
     try {
       return {
         type: event.type,
         contractId: event.contractId,
-        topics: event.topic.map((t: string) =>
+        topics: (event.topic ?? []).map((t: string) =>
           StellarSdk.scValToNative(StellarSdk.xdr.ScVal.fromXDR(t, "base64")),
         ),
-        value: StellarSdk.scValToNative(
-          StellarSdk.xdr.ScVal.fromXDR(event.value, "base64"),
-        ),
+        value:
+          typeof event.value === "string"
+            ? StellarSdk.scValToNative(
+                StellarSdk.xdr.ScVal.fromXDR(event.value, "base64"),
+              )
+            : event.value,
       };
     } catch {
       return event;
