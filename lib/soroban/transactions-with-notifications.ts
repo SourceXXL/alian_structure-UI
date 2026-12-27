@@ -3,6 +3,7 @@ import { SorobanContract } from "./client";
 import { SorobanTransactionResult, ResourceMetrics } from "../types";
 import { STELLAR_NETWORKS } from "../stellar-constants";
 import { notificationManager } from "../notifications";
+import { SorobanContractArg, getErrorMessage } from "./types";
 
 export interface TransactionNotificationOptions {
   description?: string;
@@ -18,7 +19,7 @@ export interface TransactionNotificationOptions {
 export async function invokeContractWithNotifications(
     contract: SorobanContract,
     functionName: string,
-    args: any[],
+    args: SorobanContractArg[],
     publicKey: string,
     signCallback: (tx: StellarSdk.Transaction) => Promise<{ success: boolean; hash?: string; error?: string }>,
     notificationOptions: TransactionNotificationOptions = {}
@@ -51,7 +52,7 @@ export async function invokeContractWithNotifications(
         // 3. Submit
         const rpcUrl = STELLAR_NETWORKS[contract.network].rpcUrl ||
             STELLAR_NETWORKS[contract.network].horizonUrl.replace("horizon", "soroban-rpc");
-        const server = new (StellarSdk as any).rpc.Server(rpcUrl);
+        const server = new StellarSdk.rpc.Server(rpcUrl);
 
         // For safety, let's assume we might need to poll if we have a hash
         if (signResult.hash) {
@@ -79,9 +80,9 @@ export async function invokeContractWithNotifications(
         }
 
         return errorResult;
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Invoke Error:", error);
-        const errorResult = { success: false, error: error.message || "Unknown error during invocation" };
+        const errorResult = { success: false, error: getErrorMessage(error, "Unknown error during invocation") };
         
         // Show notification for exception if enabled
         if (showNotification) {
@@ -115,7 +116,7 @@ async function showTransactionNotification(
  * Poll for transaction completion with exponential backoff
  */
 export async function pollTransactionStatus(
-    server: any,
+    server: StellarSdk.rpc.Server,
     hash: string,
     maxAttempts = 10,
     initialDelay = 1000
@@ -149,7 +150,7 @@ export async function pollTransactionStatus(
 export async function executeTrade(
     contract: SorobanContract,
     functionName: string,
-    args: any[],
+    args: SorobanContractArg[],
     publicKey: string,
     signCallback: (tx: StellarSdk.Transaction) => Promise<{ success: boolean; hash?: string; error?: string }>,
     agentName: string,
@@ -177,7 +178,7 @@ export async function executeTrade(
 export async function executeTransaction(
     contract: SorobanContract,
     functionName: string,
-    args: any[],
+    args: SorobanContractArg[],
     publicKey: string,
     signCallback: (tx: StellarSdk.Transaction) => Promise<{ success: boolean; hash?: string; error?: string }>,
     description?: string
@@ -202,7 +203,7 @@ export async function executeTransaction(
 export async function executeSilentTransaction(
     contract: SorobanContract,
     functionName: string,
-    args: any[],
+    args: SorobanContractArg[],
     publicKey: string,
     signCallback: (tx: StellarSdk.Transaction) => Promise<{ success: boolean; hash?: string; error?: string }>
 ): Promise<SorobanTransactionResult> {

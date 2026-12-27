@@ -1,8 +1,17 @@
+import { isSorobanError } from "./types";
+
 /**
  * Utility to map Soroban/Stellar error codes to human-readable messages
  */
-export function getHumanReadableError(error: any): string {
-    const message = error.message || String(error);
+export function getHumanReadableError(error: unknown): string {
+    const message =
+        typeof error === "string"
+            ? error
+            : isSorobanError(error) && typeof error.message === "string" && error.message.length > 0
+              ? error.message
+              : error != null
+                ? String(error)
+                : "";
 
     if (message.includes("User rejected")) {
         return "Transaction was cancelled by the user.";

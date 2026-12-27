@@ -25,30 +25,35 @@ export class SorobanEventManager {
             .forAccount(contractId) // Soroban contracts are also accounts
             .cursor("now")
             .stream({
-                onmessage: (tx: any) => {
+                onmessage: (tx: StellarSdk.Horizon.ServerApi.TransactionRecord) => {
                     // Parse transaction meta to find Soroban events
                     try {
                         if (tx.result_meta_xdr) {
                             const meta = StellarSdk.xdr.TransactionMeta.fromXDR(tx.result_meta_xdr, "base64");
                             // In newer SDKs, meta for Soroban is often in v3
-                            const v3 = (meta as any).v3?.();
-                            if (v3 && v3.sorobanMeta()) {
-                                const events = v3.sorobanMeta().events() || [];
-                                events.forEach((e: any) => {
+                            const v3 = meta.switch() === 3 ? meta.v3() : undefined;
+                            const sorobanMeta = v3?.sorobanMeta();
+                            if (sorobanMeta) {
+                                const events = sorobanMeta.events() || [];
+                                events.forEach((e: StellarSdk.xdr.ContractEvent) => {
+                                    const isContract = e.type().name === "contract";
+                                    const eventBody = isContract ? e.body().v0() : undefined;
                                     onEvent({
                                         type: "contract_event",
                                         contractId: contractId,
-                                        topics: e.type().name === "CONTRACT" ? e.contractEvent().topics().map((t: any) => StellarSdk.scValToNative(t)) : [],
-                                        value: e.type().name === "CONTRACT" ? StellarSdk.scValToNative(e.contractEvent().data()) : null,
+                                        topics: eventBody
+                                            ? eventBody.topics().map((t: StellarSdk.xdr.ScVal) => StellarSdk.scValToNative(t))
+                                            : [],
+                                        value: eventBody ? StellarSdk.scValToNative(eventBody.data()) : null,
                                     });
                                 });
                             }
                         }
-                    } catch (e) {
+                    } catch (e: unknown) {
                         console.error("Error parsing Soroban events from transaction:", e);
                     }
                 },
-                onerror: (err: any) => {
+                onerror: (err: unknown) => {
                     console.error("Event stream error:", err);
                 },
             });

@@ -2,6 +2,7 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { SorobanContract } from "./client";
 import { SorobanTransactionResult, ResourceMetrics } from "../types";
 import { STELLAR_NETWORKS } from "../stellar-constants";
+import { SorobanContractArg, getErrorMessage } from "./types";
 
 /**
  * High-level wrapper for Soroban state-changing calls
@@ -9,7 +10,7 @@ import { STELLAR_NETWORKS } from "../stellar-constants";
 export async function invokeContract(
     contract: SorobanContract,
     functionName: string,
-    args: any[],
+    args: SorobanContractArg[],
     publicKey: string,
     signCallback: (tx: StellarSdk.Transaction) => Promise<{ success: boolean; hash?: string; error?: string }>
 ): Promise<SorobanTransactionResult> {
@@ -26,7 +27,7 @@ export async function invokeContract(
         // 3. Submit
         const rpcUrl = STELLAR_NETWORKS[contract.network].rpcUrl ||
             STELLAR_NETWORKS[contract.network].horizonUrl.replace("horizon", "soroban-rpc");
-        const server = new (StellarSdk as any).rpc.Server(rpcUrl);
+        const server = new StellarSdk.rpc.Server(rpcUrl);
 
         // Note: If signResult didn't return a hash, we might need to submit it here
         // However, Freighter/Albedo usually return a hash after signing AND submitting depending on the wallet setup
@@ -45,9 +46,9 @@ export async function invokeContract(
         }
 
         return { success: false, error: "Failed to obtain transaction hash" };
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Invoke Error:", error);
-        return { success: false, error: error.message || "Unknown error during invocation" };
+        return { success: false, error: getErrorMessage(error, "Unknown error during invocation") };
     }
 }
 
@@ -55,7 +56,7 @@ export async function invokeContract(
  * Poll for transaction completion with exponential backoff
  */
 export async function pollTransactionStatus(
-    server: any,
+    server: StellarSdk.rpc.Server,
     hash: string,
     maxAttempts = 10,
     initialDelay = 1000

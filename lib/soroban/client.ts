@@ -7,12 +7,18 @@ import {
 } from "../types";
 import { STELLAR_NETWORKS } from "../stellar-constants";
 import { specLoader } from "./spec";
+import {
+    SimulationResponseLike,
+    SorobanContractArg,
+    SorobanContractSpecJson,
+    extractSimulationReturnValue,
+} from "./types";
 
 /**
  * Robust Soroban contract interaction client
  */
 export class SorobanContract {
-    private server: any;
+    private server: StellarSdk.rpc.Server;
     private networkPassphrase: string;
     private contract: StellarSdk.Contract;
 
@@ -23,7 +29,7 @@ export class SorobanContract {
     ) {
         const config = STELLAR_NETWORKS[network];
         const rpcUrl = config.rpcUrl || config.horizonUrl.replace("horizon", "soroban-rpc");
-        this.server = new (StellarSdk as any).rpc.Server(rpcUrl);
+        this.server = new StellarSdk.rpc.Server(rpcUrl);
         this.networkPassphrase = config.networkPassphrase;
         this.contract = new StellarSdk.Contract(contractId);
     }
@@ -33,8 +39,8 @@ export class SorobanContract {
      */
     async callReadOnly(
         functionName: string,
-        args: any[] = []
-    ): Promise<{ result: any; metrics: ResourceMetrics }> {
+        args: SorobanContractArg[] = []
+    ): Promise<{ result: unknown; metrics: ResourceMetrics }> {
         try {
             // Mock account for simulation if no signer provided
             const dummyAccount = new StellarSdk.Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
@@ -49,18 +55,18 @@ export class SorobanContract {
 
             const response = await this.server.simulateTransaction(tx);
 
-            if ((StellarSdk as any).rpc.Api.isSimulationSuccess(response)) {
-                const result = response.results[0];
-                const scValResult = StellarSdk.xdr.ScVal.fromXDR(result.xdr, "base64");
+            if (StellarSdk.rpc.Api.isSimulationSuccess(response)) {
+                const simResponse = response as StellarSdk.rpc.Api.SimulateTransactionSuccessResponse & SimulationResponseLike;
+                const scValResult = extractSimulationReturnValue(simResponse);
 
                 return {
                     result: StellarSdk.scValToNative(scValResult),
-                    metrics: this.extractMetrics(response),
+                    metrics: this.extractMetrics(simResponse),
                 };
             } else {
                 throw new Error(`Simulation failed: ${JSON.stringify(response)}`);
             }
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error in callReadOnly (${functionName}):`, error);
             throw error;
         }
@@ -71,7 +77,7 @@ export class SorobanContract {
      */
     async prepareInvoke(
         functionName: string,
-        args: any[],
+        args: SorobanContractArg[],
         publicKey: string
     ): Promise<{ transaction: StellarSdk.Transaction; metrics: ResourceMetrics }> {
         try {
@@ -88,18 +94,18 @@ export class SorobanContract {
 
             const simulationResponse = await this.server.simulateTransaction(tx);
 
-            if (!(StellarSdk as any).rpc.Api.isSimulationSuccess(simulationResponse)) {
+            if (!StellarSdk.rpc.Api.isSimulationSuccess(simulationResponse)) {
                 throw new Error("Simulation failed for invoke");
             }
 
             // Assemble the full transaction with simulation results
-            tx = (StellarSdk as any).rpc.assembleTransaction(tx, simulationResponse).build();
+            tx = StellarSdk.rpc.assembleTransaction(tx, simulationResponse).build();
 
             return {
                 transaction: tx,
                 metrics: this.extractMetrics(simulationResponse),
             };
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error in prepareInvoke (${functionName}):`, error);
             throw error;
         }
@@ -108,7 +114,7 @@ export class SorobanContract {
     /**
    * Helper to extract resource metrics from simulation response
    */
-    private extractMetrics(response: any): ResourceMetrics {
+    private extractMetrics(response: SimulationResponseLike): ResourceMetrics {
         const minFee = Number(response.minResourceFee || 0);
         const cost = response.cost || {};
 
@@ -126,7 +132,7 @@ export class SorobanContract {
     /**
      * Internal helper to map args based on spec (if available) or native conversion
      */
-    private prepareArgs(functionName: string, args: any[]): StellarSdk.xdr.ScVal[] {
+    private prepareArgs(functionName: string, args: SorobanContractArg[]): StellarSdk.xdr.ScVal[] {
         // If we have a spec, we could do more advanced mapping here
         return args.map(arg => StellarSdk.nativeToScVal(arg));
     }
@@ -140,7 +146,7 @@ export class SorobanContractFactory {
 
     constructor(private network: StellarNetwork) { }
 
-    async getContract(contractId: string, specJson?: any): Promise<SorobanContract> {
+    async getContract(contractId: string, specJson?: SorobanContractSpecJson): Promise<SorobanContract> {
         const key = `${this.network}:${contractId}`;
         if (this.instances.has(key)) {
             return this.instances.get(key)!;
