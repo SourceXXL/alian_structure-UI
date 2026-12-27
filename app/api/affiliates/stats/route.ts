@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MOCK_STATS } from '@/features/affiliate-dashboard/fixtures';
 
 /**
  * GET /api/affiliates/stats?wallet=<address>
@@ -23,18 +24,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // TODO: Fetch from database
-    // For now, return mock data
-    const stats = {
-      totalReferrals: 42,
-      activeReferrals: 38,
-      totalEarnings: '2450.75',
-      pendingEarnings: '325.50',
-      totalPayouts: '2125.25',
-      conversionRate: 90.5,
-    };
-
-    return NextResponse.json(stats);
+    return NextResponse.json(MOCK_STATS);
   } catch (error) {
     console.error('Error fetching affiliate stats:', error);
     return NextResponse.json(
